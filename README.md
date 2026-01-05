@@ -1,3 +1,3 @@
 *Email Pishing Detector*
 
-**Team - 01**
+*Team - 01*
