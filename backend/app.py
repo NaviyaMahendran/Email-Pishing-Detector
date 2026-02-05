@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+import joblib
 import pickle
 import re
 from datetime import datetime
@@ -9,14 +10,27 @@ CORS(app)  # Enable CORS for frontend requests
 
 # Load the trained models
 try:
-    with open('models/tfidf_vectorizer.pkl', 'rb') as f:
-        tfidf_vectorizer = pickle.load(f)
+    # Try using joblib first (more reliable), fall back to pickle
+    try:
+        with open('models/tfidf_vectorizer.pkl', 'rb') as f:
+            tfidf_vectorizer = joblib.load(f)
+    except:
+        with open('models/tfidf_vectorizer.pkl', 'rb') as f:
+            tfidf_vectorizer = pickle.load(f)
     
-    with open('models/naive_bayes_model.pkl', 'rb') as f:
-        model = pickle.load(f)
+    try:
+        with open('models/naive_bayes_model.pkl', 'rb') as f:
+            model = joblib.load(f)
+    except:
+        with open('models/naive_bayes_model.pkl', 'rb') as f:
+            model = pickle.load(f)
     
-    with open('models/label_encoder.pkl', 'rb') as f:
-        label_encoder = pickle.load(f)
+    try:
+        with open('models/label_encoder.pkl', 'rb') as f:
+            label_encoder = joblib.load(f)
+    except:
+        with open('models/label_encoder.pkl', 'rb') as f:
+            label_encoder = pickle.load(f)
     
     print("✓ Models loaded successfully!")
 except Exception as e:
@@ -76,22 +90,34 @@ def analyze_email():
         data = request.get_json()
         email_text = data.get('email', '')
         
+        print(f"[DEBUG] Received email: {email_text[:50]}...")
+        
         if not email_text.strip():
             return jsonify({'error': 'Email content is required'}), 400
         
         # Check if models are loaded
         if not all([tfidf_vectorizer, model, label_encoder]):
-            return jsonify({'error': 'Models not loaded properly'}), 500
+            error_msg = 'Models not loaded properly'
+            print(f"[ERROR] {error_msg}")
+            return jsonify({'error': error_msg}), 500
+        
+        print("[DEBUG] Models loaded, transforming email...")
         
         # Transform email text using TF-IDF vectorizer
         email_tfidf = tfidf_vectorizer.transform([email_text])
+        
+        print("[DEBUG] Email transformed, making prediction...")
         
         # Make prediction
         prediction = model.predict(email_tfidf)[0]
         prediction_proba = model.predict_proba(email_tfidf)[0]
         
+        print(f"[DEBUG] Prediction: {prediction}, Probabilities: {prediction_proba}")
+        
         # Decode label
         predicted_label = label_encoder.inverse_transform([prediction])[0]
+        
+        print(f"[DEBUG] Predicted label: {predicted_label}")
         
         # Determine if it's phishing (adjust based on your label encoding)
         is_phishing = predicted_label.lower() in ['phishing', 'spam', '1', 'malicious']
@@ -149,11 +175,15 @@ def analyze_email():
             }
         }
         
+        print(f"[SUCCESS] Analysis complete: {is_phishing}")
         return jsonify(response)
     
     except Exception as e:
-        print(f"Error analyzing email: {e}")
-        return jsonify({'error': f'Analysis failed: {str(e)}'}), 500
+        error_msg = str(e)
+        print(f"[ERROR] Analysis failed: {error_msg}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Analysis failed: {error_msg}'}), 500
 
 @app.route('/api/batch-analyze', methods=['POST'])
 def batch_analyze():
