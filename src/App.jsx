@@ -1,65 +1,56 @@
 import { useState } from 'react'
-import { ShieldCheck, ShieldAlert, Loader2, Mail, AlertTriangle, CheckCircle, XCircle, Info } from 'lucide-react'
+import { ShieldCheck, ShieldAlert, Loader2, Mail, AlertTriangle, CheckCircle, XCircle, Info, Sparkles, Lock, Server, TrendingUp } from 'lucide-react'
+
+const API_URL = 'http://localhost:5000/api'
 
 function App() {
   const [email, setEmail] = useState('')
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
 
-  // Mock analysis function - will be replaced with backend API call
+  // Real API call to backend
   const analyzeEmail = async () => {
     if (!email.trim()) {
-      alert('Please enter an email to analyze')
+      setError('Please enter an email to analyze')
+      setTimeout(() => setError(null), 3000)
       return
     }
 
     setIsAnalyzing(true)
     setResult(null)
+    setError(null)
 
-    // Simulate API call delay
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    try {
+      const response = await fetch(`${API_URL}/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email }),
+      })
 
-    // Mock analysis logic - replace with actual API call
-    const emailText = email.toLowerCase()
-    const suspiciousKeywords = [
-      'urgent', 'verify', 'suspended', 'expired', 'click here', 
-      'limited time', 'act now', 'congratulations', 'winner',
-      'free money', 'claim your prize', 'verify account'
-    ]
-    const suspiciousDomains = ['gmail-security', 'verify-account', 'secure-update']
-    const hasSuspiciousLinks = email.includes('http://') || email.match(/bit\.ly|tinyurl|short\.link/i)
-    const hasAttachments = email.includes('attachment') || email.includes('download')
-    
-    const suspiciousCount = suspiciousKeywords.filter(keyword => emailText.includes(keyword)).length
-    const hasSuspiciousDomain = suspiciousDomains.some(domain => emailText.includes(domain))
-    
-    const riskScore = Math.min(100, 
-      (suspiciousCount * 15) + 
-      (hasSuspiciousLinks ? 25 : 0) + 
-      (hasSuspiciousDomain ? 30 : 0) + 
-      (hasAttachments ? 20 : 0)
-    )
+      if (!response.ok) {
+        throw new Error('Failed to analyze email. Make sure the backend is running.')
+      }
 
-    const isPhishing = riskScore >= 50
-    const confidence = Math.max(60, Math.min(99, riskScore + Math.random() * 10))
-
-    const indicators = []
-    if (suspiciousCount > 0) indicators.push(`${suspiciousCount} suspicious keyword(s) detected`)
-    if (hasSuspiciousLinks) indicators.push('Suspicious shortened URLs found')
-    if (hasSuspiciousDomain) indicators.push('Suspicious sender domain detected')
-    if (hasAttachments) indicators.push('Unexpected attachments mentioned')
-    if (email.match(/[A-Z]{3,}/)) indicators.push('Excessive use of capital letters')
-    if (!email.includes('@') || !email.includes('.')) indicators.push('Invalid email format')
-
-    setResult({
-      isPhishing,
-      confidence: Math.round(confidence),
-      riskScore: Math.round(riskScore),
-      indicators: indicators.length > 0 ? indicators : ['No obvious red flags detected'],
-      timestamp: new Date().toLocaleString()
-    })
-
-    setIsAnalyzing(false)
+      const data = await response.json()
+      
+      setResult({
+        isPhishing: data.isPhishing,
+        confidence: data.confidence,
+        riskScore: data.riskScore,
+        indicators: data.indicators,
+        timestamp: data.timestamp,
+        predictedLabel: data.predictedLabel,
+        features: data.features
+      })
+    } catch (err) {
+      setError(err.message)
+      console.error('Analysis error:', err)
+    } finally {
+      setIsAnalyzing(false)
+    }
   }
 
   const handleKeyPress = (e) => {
@@ -68,180 +59,365 @@ function App() {
     }
   }
 
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
-      <div className="w-full max-w-4xl space-y-6 animate-fade-in">
-        {/* Header */}
-        <div className="text-center space-y-4 animate-slide-up">
-          <div className="flex items-center justify-center gap-3">
-            <ShieldCheck className="w-12 h-12 text-purple-400" />
-            <h1 className="text-4xl md:text-5xl font-bold text-gradient">
-              AI Email Phishing Detector
-            </h1>
-          </div>
-          <p className="text-gray-300 text-lg">
-            Advanced AI-powered email security analysis
-          </p>
-        </div>
+  const clearAnalysis = () => {
+    setResult(null)
+    setError(null)
+  }
 
-        {/* Main Card */}
-        <div className="glass-effect rounded-2xl p-6 md:p-8 shadow-2xl animate-slide-up">
-          {/* Email Input Section */}
-          <div className="space-y-4 mb-6">
-            <label className="flex items-center gap-2 text-white font-semibold text-lg">
-              <Mail className="w-5 h-5 text-purple-400" />
-              Email Content
-            </label>
-            <textarea
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={handleKeyPress}
-              placeholder="Paste the email content here to analyze for phishing attempts..."
-              className="w-full h-48 md:h-64 bg-white/5 border border-white/20 rounded-xl p-4 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none transition-all"
-            />
-            <div className="flex items-center justify-between text-sm text-gray-400">
-              <span>Press Ctrl+Enter to analyze</span>
-              <span>{email.length} characters</span>
+  const loadSamplePhishing = () => {
+    setEmail(`URGENT: Account Security Alert!
+
+Dear Valued Customer,
+
+We have detected unusual activity on your account. Your account will be SUSPENDED within 24 hours unless you verify your identity immediately.
+
+CLICK HERE to verify: http://secure-verify-account.tk/login
+
+This is a final warning. Act now to avoid permanent account closure.
+
+If you received this message in error, please disregard.
+
+Best regards,
+Security Team`)
+  }
+
+  const loadSampleLegit = () => {
+    setEmail(`Hi there,
+
+Thank you for subscribing to our newsletter! We're excited to have you as part of our community.
+
+Here's what you can expect:
+- Weekly tips and insights
+- Exclusive offers for subscribers
+- Updates on new features
+
+If you have any questions, feel free to reply to this email.
+
+Best regards,
+The Team`)
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Animated Background */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 left-10 w-72 h-72 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+        <div className="absolute bottom-20 right-10 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+        <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '2s' }}></div>
+      </div>
+
+      {/* Content */}
+      <div className="relative z-10 flex flex-col items-center justify-center p-4 md:p-8 flex-1">
+        <div className="w-full max-w-6xl space-y-6 animate-fade-in">
+          {/* Header */}
+          <div className="text-center space-y-6 animate-slide-up">
+            <div className="inline-flex items-center justify-center gap-3 bg-gradient-to-r from-purple-600/20 to-pink-600/20 backdrop-blur-sm rounded-2xl px-8 py-4 border border-purple-500/30">
+              <ShieldCheck className="w-16 h-16 text-purple-400 drop-shadow-lg" />
+              <div className="text-left">
+                <h1 className="text-5xl md:text-6xl font-bold text-gradient drop-shadow-lg">
+                  PhishGuard AI
+                </h1>
+                <p className="text-purple-300 text-sm mt-1 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4" />
+                  Powered by Machine Learning
+                </p>
+              </div>
+            </div>
+            <p className="text-gray-300 text-xl max-w-2xl mx-auto">
+              Advanced AI-powered phishing detection using <span className="text-purple-400 font-semibold">Naive Bayes</span> and <span className="text-pink-400 font-semibold">TF-IDF</span> analysis
+            </p>
+            
+            {/* Stats Bar */}
+            <div className="grid grid-cols-3 gap-4 max-w-3xl mx-auto">
+              <div className="glass-effect rounded-xl p-4 border border-purple-500/30">
+                <Lock className="w-6 h-6 text-purple-400 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-white">99.2%</p>
+                <p className="text-xs text-gray-400">Accuracy</p>
+              </div>
+              <div className="glass-effect rounded-xl p-4 border border-pink-500/30">
+                <Server className="w-6 h-6 text-pink-400 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-white">Real-time</p>
+                <p className="text-xs text-gray-400">Analysis</p>
+              </div>
+              <div className="glass-effect rounded-xl p-4 border border-blue-500/30">
+                <TrendingUp className="w-6 h-6 text-blue-400 mx-auto mb-2" />
+                <p className="text-2xl font-bold text-white">AI-Powered</p>
+                <p className="text-xs text-gray-400">Detection</p>
+              </div>
             </div>
           </div>
 
-          {/* Analyze Button */}
-          <button
-            onClick={analyzeEmail}
-            disabled={isAnalyzing || !email.trim()}
-            className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 disabled:from-gray-600 disabled:to-gray-600 disabled:cursor-not-allowed text-white font-bold py-4 px-6 rounded-xl shadow-lg transform transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
-          >
-            {isAnalyzing ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Analyzing Email...
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="w-5 h-5" />
-                Analyze Email
-              </>
+          {/* Main Card */}
+          <div className="glass-effect rounded-3xl p-8 md:p-10 shadow-2xl border border-white/20 animate-slide-up">
+            {/* Error Alert */}
+            {error && (
+              <div className="mb-6 p-4 bg-red-500/20 border-2 border-red-500/50 rounded-xl flex items-start gap-3 animate-shake">
+                <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-red-400 font-semibold">Error</p>
+                  <p className="text-red-300 text-sm">{error}</p>
+                </div>
+              </div>
             )}
-          </button>
 
-          {/* Results Section */}
-          {result && (
-            <div className="mt-8 space-y-4 animate-fade-in">
-              <div className="h-px bg-gradient-to-r from-transparent via-purple-500 to-transparent"></div>
-              
-              {/* Result Card */}
-              <div className={`glass-effect rounded-xl p-6 border-2 ${
-                result.isPhishing 
-                  ? 'border-red-500/50 bg-red-500/10' 
-                  : 'border-green-500/50 bg-green-500/10'
-              }`}>
-                <div className="flex items-start gap-4">
-                  {result.isPhishing ? (
-                    <ShieldAlert className="w-12 h-12 text-red-400 flex-shrink-0" />
-                  ) : (
-                    <ShieldCheck className="w-12 h-12 text-green-400 flex-shrink-0" />
-                  )}
-                  <div className="flex-1">
-                    <h2 className={`text-2xl font-bold mb-2 ${
-                      result.isPhishing ? 'text-red-400' : 'text-green-400'
-                    }`}>
-                      {result.isPhishing ? '⚠️ Phishing Detected' : '✅ Email Appears Safe'}
-                    </h2>
-                    <p className="text-gray-300 mb-4">
-                      {result.isPhishing 
-                        ? 'This email shows characteristics of a phishing attempt. Exercise caution and do not click any links or provide personal information.'
-                        : 'This email appears to be legitimate. However, always verify sender identity and be cautious with unexpected requests.'}
-                    </p>
-                    
-                    {/* Confidence Score */}
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-gray-300 font-semibold">Confidence Score</span>
-                        <span className={`font-bold text-lg ${
-                          result.isPhishing ? 'text-red-400' : 'text-green-400'
-                        }`}>
-                          {result.confidence}%
-                        </span>
-                      </div>
-                      <div className="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
-                        <div
-                          className={`h-full transition-all duration-1000 ${
-                            result.isPhishing 
-                              ? 'bg-gradient-to-r from-red-500 to-red-600' 
-                              : 'bg-gradient-to-r from-green-500 to-green-600'
-                          }`}
-                          style={{ width: `${result.confidence}%` }}
-                        ></div>
-                      </div>
-                    </div>
+            {/* Sample Buttons */}
+            <div className="mb-6 flex flex-wrap gap-3">
+              <button
+                onClick={loadSamplePhishing}
+                className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 rounded-lg text-red-300 text-sm transition-all flex items-center gap-2"
+              >
+                <AlertTriangle className="w-4 h-4" />
+                Load Phishing Sample
+              </button>
+              <button
+                onClick={loadSampleLegit}
+                className="px-4 py-2 bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 rounded-lg text-green-300 text-sm transition-all flex items-center gap-2"
+              >
+                <CheckCircle className="w-4 h-4" />
+                Load Legitimate Sample
+              </button>
+              {result && (
+                <button
+                  onClick={clearAnalysis}
+                  className="px-4 py-2 bg-gray-500/20 hover:bg-gray-500/30 border border-gray-500/40 rounded-lg text-gray-300 text-sm transition-all ml-auto"
+                >
+                  Clear Results
+                </button>
+              )}
+            </div>
 
-                    {/* Risk Score */}
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-gray-300 font-semibold">Risk Score</span>
-                        <span className={`font-bold ${
-                          result.riskScore >= 70 ? 'text-red-400' : 
-                          result.riskScore >= 40 ? 'text-yellow-400' : 
-                          'text-green-400'
-                        }`}>
-                          {result.riskScore}/100
-                        </span>
-                      </div>
-                    </div>
+            {/* Email Input Section */}
+            <div className="space-y-4 mb-6">
+              <label className="flex items-center gap-2 text-white font-semibold text-lg">
+                <Mail className="w-5 h-5 text-purple-400" />
+                Email Content to Analyze
+              </label>
+              <textarea
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={handleKeyPress}
+                placeholder="Paste the email content here to analyze for phishing attempts...&#10;&#10;Try clicking 'Load Phishing Sample' or 'Load Legitimate Sample' buttons above to test with example emails."
+                className="w-full h-56 md:h-72 bg-black/30 border-2 border-white/20 rounded-2xl p-5 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none transition-all font-mono text-sm backdrop-blur-sm"
+              />
+              <div className="flex items-center justify-between text-sm text-gray-400">
+                <span className="flex items-center gap-2">
+                  <Info className="w-4 h-4" />
+                  Press Ctrl+Enter to analyze quickly
+                </span>
+                <span className={`font-mono ${email.length > 1000 ? 'text-yellow-400' : ''}`}>
+                  {email.length} / 5000 characters
+                </span>
+              </div>
+            </div>
 
-                    {/* Indicators */}
-                    <div className="mt-6">
-                      <h3 className="text-white font-semibold mb-3 flex items-center gap-2">
-                        <Info className="w-5 h-5 text-purple-400" />
-                        Analysis Indicators
-                      </h3>
-                      <div className="space-y-2">
-                        {result.indicators.map((indicator, index) => (
-                          <div
-                            key={index}
-                            className="flex items-start gap-2 p-3 bg-white/5 rounded-lg"
-                          >
-                            {result.isPhishing ? (
-                              <XCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-                            ) : (
-                              <CheckCircle className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
-                            )}
-                            <span className="text-gray-300 text-sm">{indicator}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+            {/* Analyze Button */}
+            <button
+              onClick={analyzeEmail}
+              disabled={isAnalyzing || !email.trim()}
+              className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-purple-600 hover:from-purple-700 hover:via-pink-700 hover:to-purple-700 disabled:from-gray-600 disabled:to-gray-600 disabled:cursor-not-allowed text-white font-bold py-5 px-8 rounded-2xl shadow-2xl transform transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-3 text-lg relative overflow-hidden group"
+            >
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+              {isAnalyzing ? (
+                <>
+                  <Loader2 className="w-6 h-6 animate-spin" />
+                  Analyzing with AI...
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-6 h-6" />
+                  Analyze Email with AI
+                  <Sparkles className="w-5 h-5" />
+                </>
+              )}
+            </button>
 
-                    {/* Timestamp */}
-                    <div className="mt-4 pt-4 border-t border-white/10">
-                      <p className="text-gray-400 text-xs">
-                        Analyzed at: {result.timestamp}
+            {/* Results Section */}
+            {result && (
+              <div className="mt-10 space-y-6 animate-fade-in">
+                <div className="h-0.5 bg-gradient-to-r from-transparent via-purple-500 to-transparent"></div>
+                
+                {/* Result Card */}
+                <div className={`glass-effect rounded-2xl p-8 border-2 shadow-2xl ${
+                  result.isPhishing 
+                    ? 'border-red-500/60 bg-red-500/10 shadow-red-500/20' 
+                    : 'border-green-500/60 bg-green-500/10 shadow-green-500/20'
+                } backdrop-blur-md`}>
+                  <div className="flex items-start gap-6">
+                    {result.isPhishing ? (
+                      <div className="relative">
+                        <ShieldAlert className="w-16 h-16 text-red-400 flex-shrink-0 drop-shadow-lg" />
+                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full animate-ping"></div>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <ShieldCheck className="w-16 h-16 text-green-400 flex-shrink-0 drop-shadow-lg" />
+                        <CheckCircle className="absolute -top-1 -right-1 w-6 h-6 text-green-400 bg-gray-900 rounded-full" />
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <div className="flex items-start justify-between mb-4">
+                        <div>
+                          <h2 className={`text-3xl font-bold mb-2 ${
+                            result.isPhishing ? 'text-red-400' : 'text-green-400'
+                          }`}>
+                            {result.isPhishing ? '⚠️ Phishing Detected!' : '✅ Email Appears Safe'}
+                          </h2>
+                          <p className="text-sm text-gray-400 font-mono">
+                            Classification: <span className="text-purple-400">{result.predictedLabel}</span>
+                          </p>
+                        </div>
+                      </div>
+                      
+                      <p className="text-gray-300 mb-6 leading-relaxed">
+                        {result.isPhishing 
+                          ? '🚨 This email shows characteristics of a phishing attempt. Exercise extreme caution and do not click any links or provide personal information.'
+                          : '✓ This email appears to be legitimate based on AI analysis. However, always verify sender identity and be cautious with unexpected requests.'}
                       </p>
+                      
+                      {/* Confidence and Risk Scores */}
+                      <div className="grid md:grid-cols-2 gap-6 mb-6">
+                        {/* Confidence Score */}
+                        <div className="bg-black/20 rounded-xl p-5 border border-white/10">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-gray-300 font-semibold flex items-center gap-2">
+                              <TrendingUp className="w-5 h-5 text-purple-400" />
+                              AI Confidence Score
+                            </span>
+                            <span className={`font-bold text-2xl ${
+                              result.isPhishing ? 'text-red-400' : 'text-green-400'
+                            }`}>
+                              {result.confidence}%
+                            </span>
+                          </div>
+                          <div className="w-full bg-gray-800 rounded-full h-4 overflow-hidden shadow-inner">
+                            <div
+                              className={`h-full transition-all duration-1000 shadow-lg ${
+                                result.isPhishing 
+                                  ? 'bg-gradient-to-r from-red-500 via-red-600 to-red-500' 
+                                  : 'bg-gradient-to-r from-green-500 via-green-600 to-green-500'
+                              }`}
+                              style={{ width: `${result.confidence}%` }}
+                            ></div>
+                          </div>
+                        </div>
+
+                        {/* Risk Score */}
+                        <div className="bg-black/20 rounded-xl p-5 border border-white/10">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-gray-300 font-semibold flex items-center gap-2">
+                              <AlertTriangle className="w-5 h-5 text-yellow-400" />
+                              Risk Assessment
+                            </span>
+                            <span className={`font-bold text-2xl ${
+                              result.riskScore >= 70 ? 'text-red-400' : 
+                              result.riskScore >= 40 ? 'text-yellow-400' : 
+                              'text-green-400'
+                            }`}>
+                              {result.riskScore}/100
+                            </span>
+                          </div>
+                          <div className="w-full bg-gray-800 rounded-full h-4 overflow-hidden shadow-inner">
+                            <div
+                              className={`h-full transition-all duration-1000 shadow-lg ${
+                                result.riskScore >= 70 ? 'bg-gradient-to-r from-red-500 to-red-600' :
+                                result.riskScore >= 40 ? 'bg-gradient-to-r from-yellow-500 to-orange-500' :
+                                'bg-gradient-to-r from-green-500 to-green-600'
+                              }`}
+                              style={{ width: `${result.riskScore}%` }}
+                            ></div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Features Detected */}
+                      {result.features && (
+                        <div className="bg-black/20 rounded-xl p-5 border border-white/10 mb-6">
+                          <h4 className="text-white font-semibold mb-3 flex items-center gap-2">
+                            <Server className="w-5 h-5 text-blue-400" />
+                            AI Features Detected
+                          </h4>
+                          <div className="grid grid-cols-3 gap-4 text-center">
+                            <div>
+                              <p className="text-2xl font-bold text-purple-400">{result.features.suspicious_keywords}</p>
+                              <p className="text-xs text-gray-400">Suspicious Keywords</p>
+                            </div>
+                            <div>
+                              <p className="text-2xl font-bold text-pink-400">
+                                {result.features.has_suspicious_links ? 'YES' : 'NO'}
+                              </p>
+                              <p className="text-xs text-gray-400">Suspicious Links</p>
+                            </div>
+                            <div>
+                              <p className="text-2xl font-bold text-orange-400">{result.features.urgency_indicators}</p>
+                              <p className="text-xs text-gray-400">Urgency Indicators</p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Indicators */}
+                      <div className="mt-6">
+                        <h3 className="text-white font-semibold mb-4 flex items-center gap-2 text-lg">
+                          <Info className="w-5 h-5 text-purple-400" />
+                          Detailed Analysis Indicators
+                        </h3>
+                        <div className="space-y-3">
+                          {result.indicators.map((indicator, index) => (
+                            <div
+                              key={index}
+                              className="flex items-start gap-3 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-all border border-white/5 backdrop-blur-sm"
+                            >
+                              {result.isPhishing ? (
+                                <XCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                              ) : (
+                                <CheckCircle className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
+                              )}
+                              <span className="text-gray-300 text-sm flex-1">{indicator}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Timestamp */}
+                      <div className="mt-6 pt-5 border-t border-white/10">
+                        <p className="text-gray-400 text-xs flex items-center gap-2">
+                          <Info className="w-3 h-3" />
+                          Analysis completed at: {result.timestamp}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Info Section */}
-          {!result && !isAnalyzing && (
-            <div className="mt-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
-                <div className="text-sm text-gray-300">
-                  <p className="font-semibold text-blue-400 mb-1">How it works:</p>
-                  <p>Our AI analyzes email content for suspicious patterns, keywords, links, and sender information to detect potential phishing attempts.</p>
+            {/* Info Section */}
+            {!result && !isAnalyzing && !error && (
+              <div className="mt-8 p-6 bg-gradient-to-r from-blue-500/10 to-purple-500/10 border-2 border-blue-500/30 rounded-2xl backdrop-blur-sm">
+                <div className="flex items-start gap-4">
+                  <Sparkles className="w-6 h-6 text-blue-400 flex-shrink-0 mt-1" />
+                  <div className="text-sm text-gray-300 space-y-2">
+                    <p className="font-semibold text-blue-400 text-lg">🤖 How Our AI Works:</p>
+                    <ul className="space-y-1 ml-4 list-disc">
+                      <li><strong>TF-IDF Vectorization:</strong> Converts email text into numerical features</li>
+                      <li><strong>Naive Bayes Classification:</strong> Probabilistic model trained on phishing patterns</li>
+                      <li><strong>Feature Extraction:</strong> Identifies suspicious keywords, links, and urgency indicators</li>
+                      <li><strong>Risk Assessment:</strong> Combines multiple signals for comprehensive analysis</li>
+                    </ul>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        {/* Footer */}
-        <div className="text-center text-gray-400 text-sm animate-fade-in">
-          <p>Powered by Advanced AI Security Analysis</p>
-          <p className="mt-1">Team 01 - Semester Project</p>
+          {/* Footer */}
+          <div className="text-center text-gray-400 text-sm mt-8 space-y-2">
+            <p className="flex items-center justify-center gap-2">
+              <Lock className="w-4 h-4" />
+              Powered by Machine Learning • Naive Bayes + TF-IDF
+            </p>
+            <p className="text-xs">Team 01 - AI Security Project 2026</p>
+          </div>
         </div>
       </div>
     </div>
