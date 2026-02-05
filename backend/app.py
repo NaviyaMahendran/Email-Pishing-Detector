@@ -33,45 +33,57 @@ tfidf_vectorizer = None
 model = None
 label_encoder = None
 
+
+def is_git_lfs_pointer(file_path):
+    try:
+        with open(file_path, "rb") as f:
+            header = f.read(200)
+        return b"version https://git-lfs.github.com/spec/v1" in header
+    except Exception:
+        return False
+
+
+def load_model_file(file_path, label):
+    if not os.path.exists(file_path):
+        print(f"❌ {file_path} not found")
+        return None
+
+    if is_git_lfs_pointer(file_path):
+        print(f"❌ {label} appears to be a Git LFS pointer, not the real model file.")
+        print("   Please download the real .pkl file (git lfs pull or re-copy the file).")
+        return None
+
+    try:
+        with open(file_path, "rb") as f:
+            return joblib.load(f)
+    except Exception as e:
+        print(f"[WARN] Joblib failed for {label}: {e}")
+
+    try:
+        with open(file_path, "rb") as f:
+            return pickle.load(f)
+    except Exception as e:
+        print(f"❌ Error loading {label}: {e}")
+        return None
+
 # Try loading models
-try:
-    tfidf_path = 'models/tfidf_vectorizer.pkl'
-    if os.path.exists(tfidf_path):
-        print(f"\nLoading {tfidf_path}...")
-        with open(tfidf_path, 'rb') as f:
-            tfidf_vectorizer = pickle.load(f)
-        print("✓ TF-IDF Vectorizer loaded")
-    else:
-        print(f"❌ {tfidf_path} not found")
+tfidf_path = 'models/tfidf_vectorizer.pkl'
+print(f"\nLoading {tfidf_path}...")
+tfidf_vectorizer = load_model_file(tfidf_path, "TF-IDF Vectorizer")
+if tfidf_vectorizer is not None:
+    print("✓ TF-IDF Vectorizer loaded")
 
-except Exception as e:
-    print(f"❌ Error loading TF-IDF: {e}")
+model_path = 'models/naive_bayes_model.pkl'
+print(f"Loading {model_path}...")
+model = load_model_file(model_path, "Naive Bayes Model")
+if model is not None:
+    print("✓ Naive Bayes Model loaded")
 
-try:
-    model_path = 'models/naive_bayes_model.pkl'
-    if os.path.exists(model_path):
-        print(f"Loading {model_path}...")
-        with open(model_path, 'rb') as f:
-            model = pickle.load(f)
-        print("✓ Naive Bayes Model loaded")
-    else:
-        print(f"❌ {model_path} not found")
-
-except Exception as e:
-    print(f"❌ Error loading model: {e}")
-
-try:
-    encoder_path = 'models/label_encoder.pkl'
-    if os.path.exists(encoder_path):
-        print(f"Loading {encoder_path}...")
-        with open(encoder_path, 'rb') as f:
-            label_encoder = pickle.load(f)
-        print("✓ Label Encoder loaded")
-    else:
-        print(f"❌ {encoder_path} not found")
-
-except Exception as e:
-    print(f"❌ Error loading label encoder: {e}")
+encoder_path = 'models/label_encoder.pkl'
+print(f"Loading {encoder_path}...")
+label_encoder = load_model_file(encoder_path, "Label Encoder")
+if label_encoder is not None:
+    print("✓ Label Encoder loaded")
 
 print("=" * 60)
 if all([tfidf_vectorizer, model, label_encoder]):
