@@ -3,41 +3,85 @@ from flask_cors import CORS
 import joblib
 import pickle
 import re
+import os
 from datetime import datetime
 
 app = Flask(__name__)
 CORS(app)  # Enable CORS for frontend requests
 
 # Load the trained models
+print("=" * 60)
+print("Attempting to load models...")
+print("=" * 60)
+
+# Check if models folder exists
+models_dir = 'models'
+if not os.path.exists(models_dir):
+    print(f"❌ ERROR: {models_dir}/ folder not found!")
+    print(f"Current directory: {os.getcwd()}")
+    print("Creating models folder...")
+    os.makedirs(models_dir)
+else:
+    print(f"✓ Found {models_dir}/ folder")
+    print(f"  Files in {models_dir}/:")
+    for file in os.listdir(models_dir):
+        file_path = os.path.join(models_dir, file)
+        file_size = os.path.getsize(file_path)
+        print(f"    - {file} ({file_size} bytes)")
+
+tfidf_vectorizer = None
+model = None
+label_encoder = None
+
+# Try loading models
 try:
-    # Try using joblib first (more reliable), fall back to pickle
-    try:
-        with open('models/tfidf_vectorizer.pkl', 'rb') as f:
-            tfidf_vectorizer = joblib.load(f)
-    except:
-        with open('models/tfidf_vectorizer.pkl', 'rb') as f:
+    tfidf_path = 'models/tfidf_vectorizer.pkl'
+    if os.path.exists(tfidf_path):
+        print(f"\nLoading {tfidf_path}...")
+        with open(tfidf_path, 'rb') as f:
             tfidf_vectorizer = pickle.load(f)
-    
-    try:
-        with open('models/naive_bayes_model.pkl', 'rb') as f:
-            model = joblib.load(f)
-    except:
-        with open('models/naive_bayes_model.pkl', 'rb') as f:
-            model = pickle.load(f)
-    
-    try:
-        with open('models/label_encoder.pkl', 'rb') as f:
-            label_encoder = joblib.load(f)
-    except:
-        with open('models/label_encoder.pkl', 'rb') as f:
-            label_encoder = pickle.load(f)
-    
-    print("✓ Models loaded successfully!")
+        print("✓ TF-IDF Vectorizer loaded")
+    else:
+        print(f"❌ {tfidf_path} not found")
+
 except Exception as e:
-    print(f"Error loading models: {e}")
-    tfidf_vectorizer = None
-    model = None
-    label_encoder = None
+    print(f"❌ Error loading TF-IDF: {e}")
+
+try:
+    model_path = 'models/naive_bayes_model.pkl'
+    if os.path.exists(model_path):
+        print(f"Loading {model_path}...")
+        with open(model_path, 'rb') as f:
+            model = pickle.load(f)
+        print("✓ Naive Bayes Model loaded")
+    else:
+        print(f"❌ {model_path} not found")
+
+except Exception as e:
+    print(f"❌ Error loading model: {e}")
+
+try:
+    encoder_path = 'models/label_encoder.pkl'
+    if os.path.exists(encoder_path):
+        print(f"Loading {encoder_path}...")
+        with open(encoder_path, 'rb') as f:
+            label_encoder = pickle.load(f)
+        print("✓ Label Encoder loaded")
+    else:
+        print(f"❌ {encoder_path} not found")
+
+except Exception as e:
+    print(f"❌ Error loading label encoder: {e}")
+
+print("=" * 60)
+if all([tfidf_vectorizer, model, label_encoder]):
+    print("✅ ALL MODELS LOADED SUCCESSFULLY!")
+else:
+    print("❌ SOME MODELS FAILED TO LOAD")
+    print(f"   TF-IDF: {'✓' if tfidf_vectorizer else '✗'}")
+    print(f"   Model:  {'✓' if model else '✗'}")
+    print(f"   Encoder: {'✓' if label_encoder else '✗'}")
+print("=" * 60)
 
 def extract_features(email_text):
     """Extract additional features from email text"""
