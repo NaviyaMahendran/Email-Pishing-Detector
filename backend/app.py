@@ -1,0 +1,197 @@
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+import pickle
+import re
+from datetime import datetime
+
+app = Flask(__name__)
+CORS(app)  # Enable CORS for frontend requests
+
+# Load the trained models
+try:
+    with open('models/tfidf_vectorizer.pkl', 'rb') as f:
+        tfidf_vectorizer = pickle.load(f)
+    
+    with open('models/naive_bayes_model.pkl', 'rb') as f:
+        model = pickle.load(f)
+    
+    with open('models/label_encoder.pkl', 'rb') as f:
+        label_encoder = pickle.load(f)
+    
+    print("✓ Models loaded successfully!")
+except Exception as e:
+    print(f"Error loading models: {e}")
+    tfidf_vectorizer = None
+    model = None
+    label_encoder = None
+
+def extract_features(email_text):
+    """Extract additional features from email text"""
+    features = {}
+    
+    # Count suspicious keywords
+    suspicious_keywords = [
+        'urgent', 'verify', 'suspended', 'expired', 'click here', 
+        'limited time', 'act now', 'congratulations', 'winner',
+        'free money', 'claim your prize', 'verify account', 'confirm identity',
+        'security alert', 'unusual activity', 'account locked'
+    ]
+    features['suspicious_keyword_count'] = sum(
+        1 for keyword in suspicious_keywords if keyword in email_text.lower()
+    )
+    
+    # Check for suspicious URLs
+    features['has_suspicious_links'] = bool(
+        re.search(r'http://|bit\.ly|tinyurl|short\.link|goo\.gl', email_text, re.IGNORECASE)
+    )
+    
+    # Check for excessive capital letters
+    features['excessive_caps'] = len(re.findall(r'[A-Z]{4,}', email_text)) > 0
+    
+    # Check for urgency patterns
+    urgency_patterns = ['immediately', 'urgent', 'asap', 'right now', 'act now']
+    features['urgency_count'] = sum(
+        1 for pattern in urgency_patterns if pattern in email_text.lower()
+    )
+    
+    # Check for money-related keywords
+    money_keywords = ['$', 'money', 'prize', 'reward', 'cash', 'payment', 'transfer']
+    features['money_related'] = any(keyword in email_text.lower() for keyword in money_keywords)
+    
+    return features
+
+@app.route('/api/health', methods=['GET'])
+def health_check():
+    """Health check endpoint"""
+    return jsonify({
+        'status': 'healthy',
+        'models_loaded': all([tfidf_vectorizer, model, label_encoder])
+    })
+
+@app.route('/api/analyze', methods=['POST'])
+def analyze_email():
+    """Analyze email content for phishing"""
+    try:
+        # Get email content from request
+        data = request.get_json()
+        email_text = data.get('email', '')
+        
+        if not email_text.strip():
+            return jsonify({'error': 'Email content is required'}), 400
+        
+        # Check if models are loaded
+        if not all([tfidf_vectorizer, model, label_encoder]):
+            return jsonify({'error': 'Models not loaded properly'}), 500
+        
+        # Transform email text using TF-IDF vectorizer
+        email_tfidf = tfidf_vectorizer.transform([email_text])
+        
+        # Make prediction
+        prediction = model.predict(email_tfidf)[0]
+        prediction_proba = model.predict_proba(email_tfidf)[0]
+        
+        # Decode label
+        predicted_label = label_encoder.inverse_transform([prediction])[0]
+        
+        # Determine if it's phishing (adjust based on your label encoding)
+        is_phishing = predicted_label.lower() in ['phishing', 'spam', '1', 'malicious']
+        
+        # Get confidence score (probability of the predicted class)
+        confidence = float(max(prediction_proba)) * 100
+        
+        # Extract additional features for indicators
+        features = extract_features(email_text)
+        
+        # Build indicators list
+        indicators = []
+        
+        if features['suspicious_keyword_count'] > 0:
+            indicators.append(f"Contains {features['suspicious_keyword_count']} suspicious keyword(s)")
+        
+        if features['has_suspicious_links']:
+            indicators.append("Suspicious URLs or shortened links detected")
+        
+        if features['excessive_caps']:
+            indicators.append("Excessive use of capital letters")
+        
+        if features['urgency_count'] > 0:
+            indicators.append(f"Contains {features['urgency_count']} urgency indicator(s)")
+        
+        if features['money_related']:
+            indicators.append("Money-related keywords detected")
+        
+        # If no specific indicators but model predicts phishing
+        if len(indicators) == 0 and is_phishing:
+            indicators.append("AI model detected suspicious patterns in content")
+        
+        # If safe and no indicators
+        if len(indicators) == 0 and not is_phishing:
+            indicators.append("No obvious red flags detected")
+            indicators.append("Sender verification recommended")
+        
+        # Calculate risk score based on confidence and features
+        risk_score = min(100, int(
+            confidence if is_phishing else (100 - confidence)
+        ))
+        
+        # Prepare response
+        response = {
+            'isPhishing': bool(is_phishing),
+            'confidence': round(confidence, 2),
+            'riskScore': risk_score,
+            'predictedLabel': str(predicted_label),
+            'indicators': indicators,
+            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'features': {
+                'suspicious_keywords': features['suspicious_keyword_count'],
+                'has_suspicious_links': features['has_suspicious_links'],
+                'urgency_indicators': features['urgency_count']
+            }
+        }
+        
+        return jsonify(response)
+    
+    except Exception as e:
+        print(f"Error analyzing email: {e}")
+        return jsonify({'error': f'Analysis failed: {str(e)}'}), 500
+
+@app.route('/api/batch-analyze', methods=['POST'])
+def batch_analyze():
+    """Analyze multiple emails at once"""
+    try:
+        data = request.get_json()
+        emails = data.get('emails', [])
+        
+        if not emails:
+            return jsonify({'error': 'No emails provided'}), 400
+        
+        results = []
+        for email_text in emails:
+            # Transform and predict
+            email_tfidf = tfidf_vectorizer.transform([email_text])
+            prediction = model.predict(email_tfidf)[0]
+            prediction_proba = model.predict_proba(email_tfidf)[0]
+            
+            predicted_label = label_encoder.inverse_transform([prediction])[0]
+            is_phishing = predicted_label.lower() in ['phishing', 'spam', '1', 'malicious']
+            confidence = float(max(prediction_proba)) * 100
+            
+            results.append({
+                'email': email_text[:100] + '...' if len(email_text) > 100 else email_text,
+                'isPhishing': bool(is_phishing),
+                'confidence': round(confidence, 2)
+            })
+        
+        return jsonify({'results': results})
+    
+    except Exception as e:
+        return jsonify({'error': f'Batch analysis failed: {str(e)}'}), 500
+
+if __name__ == '__main__':
+    print("=" * 50)
+    print("Email Phishing Detector Backend")
+    print("=" * 50)
+    print("Starting Flask server on http://localhost:5000")
+    print("Make sure your model files are in the 'models' folder")
+    print("=" * 50)
+    app.run(debug=True, port=5000)
