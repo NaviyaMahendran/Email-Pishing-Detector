@@ -4,7 +4,7 @@
 
 ## Team Members
 - Harish
-- Ranjithh
+- Ranjithh h
 
 ## Project Description
 
