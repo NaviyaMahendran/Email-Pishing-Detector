@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ShieldCheck, ShieldAlert, Loader2, Mail, AlertTriangle, CheckCircle, XCircle, Info, Sparkles, Lock, Server, TrendingUp } from 'lucide-react'
 
 const API_URL = 'http://localhost:5000/api'
@@ -70,6 +70,9 @@ function App() {
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
+  const [showHighlights, setShowHighlights] = useState(false)
+  const highlightRef = useRef(null)
+  const textareaRef = useRef(null)
 
   // Real API call to backend
   const analyzeEmail = async () => {
@@ -80,6 +83,7 @@ function App() {
     }
 
     setIsAnalyzing(true)
+    setShowHighlights(false)
     setResult(null)
     setError(null)
 
@@ -107,9 +111,11 @@ function App() {
         predictedLabel: data.predictedLabel,
         features: data.features
       })
+      setShowHighlights(true)
     } catch (err) {
       setError(err.message)
       console.error('Analysis error:', err)
+      setShowHighlights(false)
     } finally {
       setIsAnalyzing(false)
     }
@@ -124,6 +130,7 @@ function App() {
   const clearAnalysis = () => {
     setResult(null)
     setError(null)
+    setShowHighlights(false)
   }
 
   const loadSamplePhishing = () => {
@@ -141,6 +148,7 @@ If you received this message in error, please disregard.
 
 Best regards,
 Security Team`)
+    setShowHighlights(false)
   }
 
   const loadSampleLegit = () => {
@@ -157,6 +165,13 @@ If you have any questions, feel free to reply to this email.
 
 Best regards,
 The Team`)
+    setShowHighlights(false)
+  }
+
+  const syncHighlightScroll = () => {
+    if (!highlightRef.current || !textareaRef.current) return
+    highlightRef.current.scrollTop = textareaRef.current.scrollTop
+    highlightRef.current.scrollLeft = textareaRef.current.scrollLeft
   }
 
   return (
@@ -254,41 +269,12 @@ The Team`)
                 <Mail className="w-5 h-5 text-purple-400" />
                 Email Content to Analyze
               </label>
-              <textarea
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onKeyDown={handleKeyPress}
-                placeholder="Paste the email content here to analyze for phishing attempts...&#10;&#10;Try clicking 'Load Phishing Sample' or 'Load Legitimate Sample' buttons above to test with example emails."
-                className="w-full h-56 md:h-72 bg-black/30 border-2 border-white/20 rounded-2xl p-5 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none transition-all font-mono text-sm backdrop-blur-sm"
-              />
-              <div className="flex items-center justify-between text-sm text-gray-400">
-                <span className="flex items-center gap-2">
-                  <Info className="w-4 h-4" />
-                  Press Ctrl+Enter to analyze quickly
-                </span>
-                <span className={`font-mono ${email.length > 1000 ? 'text-yellow-400' : ''}`}>
-                  {email.length} / 5000 characters
-                </span>
-              </div>
-
-              {email.trim() && (
-                <div className="rounded-2xl border border-white/15 bg-slate-900/40 backdrop-blur-sm p-4">
-                  <div className="flex flex-wrap items-center gap-3 mb-3 text-xs text-gray-300">
-                    <span className="font-semibold text-white">Highlighted Preview</span>
-                    <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
-                      <span className="highlight-dot highlight-dot-keyword"></span>
-                      Suspicious Keywords
-                    </span>
-                    <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
-                      <span className="highlight-dot highlight-dot-link"></span>
-                      Suspicious Links
-                    </span>
-                    <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
-                      <span className="highlight-dot highlight-dot-urgency"></span>
-                      Urgency Indicators
-                    </span>
-                  </div>
-                  <div className="highlight-preview whitespace-pre-wrap font-mono text-sm leading-relaxed text-gray-200">
+              <div className="relative">
+                {showHighlights && email.trim() && (
+                  <div
+                    ref={highlightRef}
+                    className="highlight-overlay absolute inset-0 rounded-2xl p-5 font-mono text-sm leading-relaxed text-gray-200"
+                  >
                     {buildHighlightSegments(email).map((segment, index) => (
                       segment.type ? (
                         <mark key={`${segment.type}-${index}`} className={`highlight-${segment.type}`}>
@@ -299,6 +285,44 @@ The Team`)
                       )
                     ))}
                   </div>
+                )}
+                <textarea
+                  ref={textareaRef}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    setShowHighlights(false)
+                  }}
+                  onKeyDown={handleKeyPress}
+                  onScroll={syncHighlightScroll}
+                  placeholder="Paste the email content here to analyze for phishing attempts...&#10;&#10;Try clicking 'Load Phishing Sample' or 'Load Legitimate Sample' buttons above to test with example emails."
+                  className={`w-full h-56 md:h-72 bg-black/30 border-2 border-white/20 rounded-2xl p-5 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none transition-all font-mono text-sm leading-relaxed backdrop-blur-sm ${showHighlights ? 'text-transparent caret-white' : 'text-white'}`}
+                />
+              </div>
+              <div className="flex items-center justify-between text-sm text-gray-400">
+                <span className="flex items-center gap-2">
+                  <Info className="w-4 h-4" />
+                  Press Ctrl+Enter to analyze quickly
+                </span>
+                <span className={`font-mono ${email.length > 1000 ? 'text-yellow-400' : ''}`}>
+                  {email.length} / 5000 characters
+                </span>
+              </div>
+              {showHighlights && email.trim() && (
+                <div className="flex flex-wrap items-center gap-3 text-xs text-gray-300">
+                  <span className="font-semibold text-white">Highlight Legend</span>
+                  <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
+                    <span className="highlight-dot highlight-dot-keyword"></span>
+                    Suspicious Keywords
+                  </span>
+                  <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
+                    <span className="highlight-dot highlight-dot-link"></span>
+                    Suspicious Links
+                  </span>
+                  <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
+                    <span className="highlight-dot highlight-dot-urgency"></span>
+                    Urgency Indicators
+                  </span>
                 </div>
               )}
             </div>
