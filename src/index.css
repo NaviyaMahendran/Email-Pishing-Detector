@@ -38,6 +38,45 @@
     @apply bg-white/10 backdrop-blur-xl border border-white/20;
     box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
   }
+
+  .highlight-preview {
+    @apply rounded-xl border border-white/10 bg-slate-950/40 px-4 py-3;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  }
+
+  .highlight-keyword {
+    @apply rounded-md px-1.5 py-0.5 text-amber-100;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(251, 191, 36, 0.2));
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.4);
+  }
+
+  .highlight-link {
+    @apply rounded-md px-1.5 py-0.5 text-cyan-100 underline underline-offset-2;
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(34, 211, 238, 0.2));
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+  }
+
+  .highlight-urgency {
+    @apply rounded-md px-1.5 py-0.5 text-rose-100;
+    background: linear-gradient(135deg, rgba(244, 63, 94, 0.35), rgba(251, 113, 133, 0.2));
+    box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.45);
+  }
+
+  .highlight-dot {
+    @apply inline-block h-2 w-2 rounded-full;
+  }
+
+  .highlight-dot-keyword {
+    background: rgb(245, 158, 11);
+  }
+
+  .highlight-dot-link {
+    background: rgb(14, 165, 233);
+  }
+
+  .highlight-dot-urgency {
+    background: rgb(244, 63, 94);
+  }
   
   .text-gradient {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400;

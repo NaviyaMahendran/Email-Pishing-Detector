@@ -3,6 +3,68 @@ import { ShieldCheck, ShieldAlert, Loader2, Mail, AlertTriangle, CheckCircle, XC
 
 const API_URL = 'http://localhost:5000/api'
 
+const SUSPICIOUS_KEYWORDS = [
+  'urgent', 'verify', 'suspended', 'expired', 'click here',
+  'limited time', 'act now', 'congratulations', 'winner',
+  'free money', 'claim your prize', 'verify account', 'confirm identity',
+  'security alert', 'unusual activity', 'account locked'
+]
+
+const URGENCY_INDICATORS = [
+  'immediately', 'urgent', 'asap', 'right now', 'act now'
+]
+
+const LINK_REGEX = /(https?:\/\/[^\s]+|bit\.ly\/\S+|tinyurl\.com\/\S+|short\.link\/\S+|goo\.gl\/\S+)/gi
+
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const buildHighlightSegments = (text) => {
+  if (!text) return []
+
+  const typeMap = new Array(text.length).fill(null)
+  const priorityMap = new Array(text.length).fill(0)
+
+  const applyMatch = (start, end, type, priority) => {
+    for (let i = start; i < end; i += 1) {
+      if (priority >= priorityMap[i]) {
+        priorityMap[i] = priority
+        typeMap[i] = type
+      }
+    }
+  }
+
+  const keywordRegex = new RegExp(`\\b(${SUSPICIOUS_KEYWORDS.map(escapeRegExp).join('|')})\\b`, 'gi')
+  for (const match of text.matchAll(keywordRegex)) {
+    applyMatch(match.index, match.index + match[0].length, 'keyword', 1)
+  }
+
+  const urgencyRegex = new RegExp(`\\b(${URGENCY_INDICATORS.map(escapeRegExp).join('|')})\\b`, 'gi')
+  for (const match of text.matchAll(urgencyRegex)) {
+    applyMatch(match.index, match.index + match[0].length, 'urgency', 2)
+  }
+
+  for (const match of text.matchAll(LINK_REGEX)) {
+    applyMatch(match.index, match.index + match[0].length, 'link', 3)
+  }
+
+  const segments = []
+  let currentType = typeMap[0]
+  let buffer = text[0]
+
+  for (let i = 1; i < text.length; i += 1) {
+    if (typeMap[i] === currentType) {
+      buffer += text[i]
+      continue
+    }
+    segments.push({ text: buffer, type: currentType })
+    buffer = text[i]
+    currentType = typeMap[i]
+  }
+
+  segments.push({ text: buffer, type: currentType })
+  return segments
+}
+
 function App() {
   const [email, setEmail] = useState('')
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -208,6 +270,37 @@ The Team`)
                   {email.length} / 5000 characters
                 </span>
               </div>
+
+              {email.trim() && (
+                <div className="rounded-2xl border border-white/15 bg-slate-900/40 backdrop-blur-sm p-4">
+                  <div className="flex flex-wrap items-center gap-3 mb-3 text-xs text-gray-300">
+                    <span className="font-semibold text-white">Highlighted Preview</span>
+                    <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
+                      <span className="highlight-dot highlight-dot-keyword"></span>
+                      Suspicious Keywords
+                    </span>
+                    <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
+                      <span className="highlight-dot highlight-dot-link"></span>
+                      Suspicious Links
+                    </span>
+                    <span className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-white/10">
+                      <span className="highlight-dot highlight-dot-urgency"></span>
+                      Urgency Indicators
+                    </span>
+                  </div>
+                  <div className="highlight-preview whitespace-pre-wrap font-mono text-sm leading-relaxed text-gray-200">
+                    {buildHighlightSegments(email).map((segment, index) => (
+                      segment.type ? (
+                        <mark key={`${segment.type}-${index}`} className={`highlight-${segment.type}`}>
+                          {segment.text}
+                        </mark>
+                      ) : (
+                        <span key={`text-${index}`}>{segment.text}</span>
+                      )
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Analyze Button */}
