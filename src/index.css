@@ -45,7 +45,10 @@
   }
 
   .highlight-overlay {
-    @apply pointer-events-none whitespace-pre-wrap break-words;
+    @apply pointer-events-none whitespace-pre-wrap break-words overflow-hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   .highlight-keyword {

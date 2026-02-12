@@ -269,11 +269,11 @@ The Team`)
                 <Mail className="w-5 h-5 text-purple-400" />
                 Email Content to Analyze
               </label>
-              <div className="relative">
+              <div className="relative rounded-2xl bg-black/30 border-2 border-white/20 backdrop-blur-sm focus-within:ring-2 focus-within:ring-purple-500 focus-within:border-purple-500 overflow-hidden">
                 {showHighlights && email.trim() && (
                   <div
                     ref={highlightRef}
-                    className="highlight-overlay absolute inset-0 rounded-2xl p-5 font-mono text-sm leading-relaxed text-gray-200"
+                    className="highlight-overlay absolute inset-0 p-5 font-mono text-sm leading-relaxed text-gray-200"
                   >
                     {buildHighlightSegments(email).map((segment, index) => (
                       segment.type ? (
@@ -296,7 +296,7 @@ The Team`)
                   onKeyDown={handleKeyPress}
                   onScroll={syncHighlightScroll}
                   placeholder="Paste the email content here to analyze for phishing attempts...&#10;&#10;Try clicking 'Load Phishing Sample' or 'Load Legitimate Sample' buttons above to test with example emails."
-                  className={`w-full h-56 md:h-72 bg-black/30 border-2 border-white/20 rounded-2xl p-5 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none transition-all font-mono text-sm leading-relaxed backdrop-blur-sm ${showHighlights ? 'text-transparent caret-white' : 'text-white'}`}
+                  className={`w-full h-56 md:h-72 bg-transparent border-0 p-5 placeholder-gray-500 focus:outline-none resize-none font-mono text-sm leading-relaxed ${showHighlights ? 'text-transparent caret-white selection:bg-purple-500/30' : 'text-white'}`}
                 />
               </div>
               <div className="flex items-center justify-between text-sm text-gray-400">
