@@ -38,6 +38,61 @@
     @apply bg-white/10 backdrop-blur-xl border border-white/20;
     box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
   }
+
+  .highlight-preview {
+    @apply rounded-xl border border-white/10 bg-slate-950/40 px-4 py-3;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  }
+
+  .highlight-overlay {
+    @apply pointer-events-none whitespace-pre-wrap break-words overflow-hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  .highlight-keyword {
+    @apply rounded-md px-1.5 py-0.5 font-semibold;
+    color: #1f2937;
+    background: rgba(250, 204, 21, 0.95);
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.8);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .highlight-link {
+    @apply rounded-md px-1.5 py-0.5 font-semibold underline underline-offset-2;
+    color: #fff;
+    background: rgba(236, 72, 153, 0.9);
+    box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.7);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .highlight-urgency {
+    @apply rounded-md px-1.5 py-0.5 font-semibold;
+    color: #fff;
+    background: rgba(249, 115, 22, 0.9);
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.7);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .highlight-dot {
+    @apply inline-block h-2 w-2 rounded-full;
+  }
+
+  .highlight-dot-keyword {
+    background: rgb(250, 204, 21);
+  }
+
+  .highlight-dot-link {
+    background: rgb(236, 72, 153);
+  }
+
+  .highlight-dot-urgency {
+    background: rgb(249, 115, 22);
+  }
   
   .text-gradient {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400;
