@@ -5,7 +5,9 @@
 ## Team Members
 - Harish
 - Ranjithh h
-
+- Naviya M
+- Sakthi S
+- Samuthiraa R R
 ## Project Description
 
 An advanced AI-powered email phishing detection system with a modern, polished frontend interface. This application uses Machine Learning (Naive Bayes classifier with TF-IDF vectorization) to analyze email content and identify potential phishing attempts with high accuracy.
